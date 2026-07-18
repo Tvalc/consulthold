@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Attorney } from "@/lib/types";
+import type { Attorney, Consult } from "@/lib/types";
 import { formatMoney, MATTER_TYPES } from "@/lib/attorneys";
+import { saveConsult } from "@/lib/demoStore";
 
 export function BookingForm({ attorney }: { attorney: Attorney }) {
   const router = useRouter();
@@ -37,6 +38,7 @@ export function BookingForm({ attorney }: { attorney: Attorney }) {
         url?: string;
         error?: string;
         demo?: boolean;
+        record?: Consult;
       };
       if (!res.ok || !data.url) {
         setError(data.error ?? "Something went wrong");
@@ -44,6 +46,7 @@ export function BookingForm({ attorney }: { attorney: Attorney }) {
         return;
       }
       if (data.demo) {
+        if (data.record) saveConsult(data.record);
         router.push(data.url);
         return;
       }

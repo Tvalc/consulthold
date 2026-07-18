@@ -1,11 +1,12 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getAttorney, formatMoney } from "@/lib/attorneys";
-import { listConsultsByAttorney } from "@/lib/store";
-import { urgencyLabel } from "@/lib/intake";
-import type { Urgency } from "@/lib/types";
+"use client";
 
-export const dynamic = "force-dynamic";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getAttorney, formatMoney } from "@/lib/attorneys";
+import { urgencyLabel } from "@/lib/intake";
+import { listConsultsBySlug } from "@/lib/demoStore";
+import type { Consult, Urgency } from "@/lib/types";
 
 const URGENCY_RANK: Record<Urgency, number> = {
   deadline: 0,
@@ -20,29 +21,37 @@ function daysAgo(iso: string): string {
   return `${d} days ago`;
 }
 
-export default async function DashboardPage({
-  params,
-}: {
-  params: Promise<{ slug: string }>;
-}) {
-  const { slug } = await params;
+export default function DashboardPage() {
+  const params = useParams<{ slug: string }>();
+  const slug = params.slug;
   const attorney = getAttorney(slug);
-  if (!attorney) notFound();
+  const [consults, setConsults] = useState<Consult[] | null>(null);
 
-  const consults = (await listConsultsByAttorney(slug)).sort((a, b) => {
-    const r =
-      URGENCY_RANK[a.intake.urgency] - URGENCY_RANK[b.intake.urgency];
-    if (r !== 0) return r;
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-  });
+  useEffect(() => {
+    const list = listConsultsBySlug(slug).sort((a, b) => {
+      const r =
+        URGENCY_RANK[a.intake.urgency] - URGENCY_RANK[b.intake.urgency];
+      if (r !== 0) return r;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+    setConsults(list);
+  }, [slug]);
 
-  const booked = consults.filter(
-    (c) => c.status === "fee_paid" || c.status === "confirmed",
-  );
-  const feeTotal = booked.reduce((s, c) => s + c.consultFeeCents, 0);
-  const deadlines = consults.filter(
-    (c) => c.intake.urgency === "deadline",
-  ).length;
+  if (!attorney) {
+    return (
+      <div className="page-shell">
+        <p className="page-kicker">Intake</p>
+        <h1 className="page-title">Firm not found</h1>
+        <p className="muted">
+          <Link href="/">← Back home</Link>
+        </p>
+      </div>
+    );
+  }
+
+  const list = consults ?? [];
+  const feeTotal = list.reduce((s, c) => s + c.consultFeeCents, 0);
+  const deadlines = list.filter((c) => c.intake.urgency === "deadline").length;
 
   return (
     <div className="page-shell wide">
@@ -52,11 +61,15 @@ export default async function DashboardPage({
         Every consult arrives with the fee already collected and the matter
         already qualified — practice area, deadlines, and a conflict-check flag.
         Deadline matters are pinned to the top.
+        <br />
+        <span className="muted" style={{ fontSize: "0.85rem" }}>
+          Showing demo consults booked in this browser.
+        </span>
       </p>
 
       <div className="dash-summary">
         <div className="stat">
-          <b>{booked.length}</b>
+          <b>{list.length}</b>
           <span>Consults booked</span>
         </div>
         <div className="stat">
@@ -69,9 +82,11 @@ export default async function DashboardPage({
         </div>
       </div>
 
-      {consults.length === 0 ? (
+      {consults === null ? (
+        <p className="muted">Loading…</p>
+      ) : consults.length === 0 ? (
         <div className="empty">
-          <p>No consults booked yet.</p>
+          <p>No consults booked yet in this browser.</p>
           <p className="muted" style={{ fontSize: "0.9rem" }}>
             Take one for a spin:{" "}
             <Link href={`/b/${attorney.slug}`}>open the booking page →</Link>
@@ -94,9 +109,7 @@ export default async function DashboardPage({
             </p>
             <p className="job-summary">{c.intake.summary}</p>
             <p style={{ margin: 0, fontSize: "0.85rem" }}>
-              <span
-                className={c.intake.inScope ? "scope-ok" : "scope-no"}
-              >
+              <span className={c.intake.inScope ? "scope-ok" : "scope-no"}>
                 {c.intake.inScope ? "✓ In scope" : "⚠ Check scope"}
               </span>{" "}
               <span className="muted">— {c.intake.scopeNote}</span>

@@ -48,10 +48,12 @@ export async function POST(request: Request) {
     const cancelUrl = `${origin}/b/${attorney.slug}?cancelled=1`;
 
     if (!stripeConfigured()) {
-      // Demo mode: skip Stripe and book the consult so the flow is walkable.
-      await updateConsult(consult.id, { status: "fee_paid" });
+      // Demo mode: skip Stripe. Return the full record so the browser can cache
+      // it (localStorage). Serverless instances don't share memory, so the demo
+      // consult persists client-side instead of on the server.
       return NextResponse.json({
         demo: true,
+        record: { ...consult, status: "confirmed" as const },
         url: `${origin}/booking/${consult.id}/success`,
       });
     }

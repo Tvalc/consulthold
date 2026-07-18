@@ -1,20 +1,43 @@
+"use client";
+
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { getAttorney, formatMoney } from "@/lib/attorneys";
-import { getConsult, updateConsult } from "@/lib/store";
+import { getConsult } from "@/lib/demoStore";
+import type { Consult } from "@/lib/types";
 
-export default async function SuccessPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  let consult = await getConsult(id);
-  if (!consult) notFound();
+export default function SuccessPage() {
+  const params = useParams<{ id: string }>();
+  const [consult, setConsult] = useState<Consult | null | undefined>(undefined);
 
-  // Converge both paths (Stripe redirect + demo) to a booked, confirmed consult.
-  if (consult.status === "pending_fee" || consult.status === "fee_paid") {
-    consult = (await updateConsult(id, { status: "confirmed" })) ?? consult;
+  useEffect(() => {
+    setConsult(getConsult(params.id) ?? null);
+  }, [params.id]);
+
+  if (consult === undefined) {
+    return (
+      <div className="page-shell">
+        <p className="muted">Loading…</p>
+      </div>
+    );
+  }
+
+  if (consult === null) {
+    return (
+      <div className="page-shell">
+        <p className="page-kicker">Consult booked</p>
+        <h1 className="page-title">You&apos;re on the calendar.</h1>
+        <p className="page-sub">
+          This demo consult was booked in another browser or session, so its
+          details aren&apos;t cached here. In the live product this lives on the
+          server so it opens anywhere.
+        </p>
+        <p className="muted" style={{ fontSize: "0.85rem" }}>
+          <Link href="/">← Back home</Link>
+        </p>
+      </div>
+    );
   }
 
   const attorney = getAttorney(consult.attorneySlug);
